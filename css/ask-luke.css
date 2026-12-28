@@ -310,3 +310,30 @@ body {
         width: 100%;
     }
 }
+
+/* ═══ USABILITY LAYER ═══ */
+.back-link { font-size: 15px; opacity: 1; }
+.back-link:hover { text-decoration: underline; text-underline-offset: 4px; }
+.card-header-role, .pill-section-label { font-size: 12px; opacity: 0.65; letter-spacing: 0.06em; }
+.brief-empty { font-size: 15px; opacity: 0.65; }
+.send-btn:disabled { opacity: 1; background: #ececec; color: #595959; }
+.pill .pill-remove { opacity: 0.8; }
+:focus-visible { outline: 3px solid #000; outline-offset: 3px; }
+
+@media (min-width: 701px) {
+    body { justify-content: flex-start; padding-top: 32px; }
+    .cards-wrap { max-width: 980px; }
+    .luke-card { width: 520px; }
+    .card-photo { aspect-ratio: 2 / 1; }
+    .card-photo img { object-position: center 12%; }
+    .brief-card { position: sticky; top: 24px; }
+}
+@media (max-width: 700px) {
+    .back-link { position: absolute; }
+    .card-photo { aspect-ratio: 4 / 3; }
+    .card-photo img { object-position: center 10%; }
+    .pill { padding: 11px 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}

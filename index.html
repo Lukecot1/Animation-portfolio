@@ -19,6 +19,8 @@
     <link rel="preconnect" href="https://player.vimeo.com" crossorigin>
     <script>
       (function () {
+        // Don't record local previews as real visits
+        if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) return;
         var WORKER  = 'https://analytics-worker.lukefgc.workers.dev';
         var SITE_ID = 'lukecottrell_co_uk';
         var start   = Date.now();
@@ -78,32 +80,36 @@
     </div>
 
     <nav class="nav">
-        <canvas id="nav-name-canvas" class="nav-name" width="147" height="40"></canvas>
+        <div class="nav-id">
+            <canvas id="nav-name-canvas" class="nav-name" width="147" height="40" role="link" tabindex="0" aria-label="Luke Cottrell, back to showreel"></canvas>
+        </div>
         <div class="nav-links">
             <a class="nav-social" href="https://www.linkedin.com/in/luke-cottrell-/" target="_blank">LinkedIn</a>
             <a class="nav-social" href="https://www.instagram.com/lukecottrellstudio/" target="_blank">Instagram</a>
             <a class="nav-social" href="mailto:luke@lukecottrell.co.uk">Mail</a>
-            <a class="nav-social" href="ask-luke.html">Ask Luke...</a>
+            <a class="nav-social nav-cta" href="ask-luke.html">Ask Luke...</a>
         </div>
     </nav>
 
-    <button id="burger-btn" aria-label="Menu">
+    <button id="burger-btn" aria-label="Menu" aria-expanded="false" aria-controls="mobile-menu">
         <span></span><span></span><span></span>
     </button>
 
     <div id="mobile-menu">
         <button id="mobile-menu-close" aria-label="Close"></button>
-        <a class="mobile-menu-item" id="mob-linkedin">LinkedIn</a>
-        <a class="mobile-menu-item" id="mob-instagram">Instagram</a>
-        <a class="mobile-menu-item" id="mob-email">Email</a>
-        <a class="mobile-menu-item" href="ask-luke.html">Ask Luke...</a>
+        <a class="mobile-menu-item" href="https://www.linkedin.com/in/luke-cottrell-/" target="_blank" rel="noopener">LinkedIn</a>
+        <a class="mobile-menu-item" href="https://www.instagram.com/lukecottrellstudio/" target="_blank" rel="noopener">Instagram</a>
+        <a class="mobile-menu-item" href="mailto:luke@lukecottrell.co.uk">Email</a>
+        <a class="mobile-menu-item menu-cta" href="ask-luke.html">Ask Luke...</a>
     </div>
 
     <div class="nav-divider"></div>
 
     <div class="content-area">
 
-        <h1 class="page-title" id="page-title">Showreel</h1>
+        <div class="title-row">
+            <h1 class="page-title" id="page-title">Showreel</h1>
+        </div>
 
         <div class="tab-row">
             <div class="panel active content-panel" data-index="0">
@@ -113,7 +119,7 @@
                 </button>
                 <div class="panel-inner showreel-inner">
                     <div class="showreel-video-wrap">
-                        <video id="showreel-video" src="https://pub-16ade1a1d97a4da09001e687bfb97ae7.r2.dev/Luke%20Cottrell%20showreel%202025%2020MB.mp4" autoplay muted loop webkit-playsinline playsinline></video>
+                        <video id="showreel-video" src="https://pub-16ade1a1d97a4da09001e687bfb97ae7.r2.dev/showreel-light.mp4" autoplay muted loop webkit-playsinline playsinline></video>
                         <button class="play-btn" id="showreel-play-btn" aria-label="Play/Pause"><svg class="play-icon" width="20" height="20" viewBox="0 0 24 24"><polygon points="6,3 20,12 6,21" fill="white"/></svg><svg class="pause-icon" width="20" height="20" viewBox="0 0 24 24"><rect x="5" y="3" width="4" height="18" rx="1" fill="white"/><rect x="15" y="3" width="4" height="18" rx="1" fill="white"/></svg></button>
                         <div class="video-timeline" id="showreel-timeline"><div class="timeline-progress" id="showreel-progress" style="background:#ffffff"></div></div>
                         <button class="vol-btn" id="showreel-vol" aria-label="Toggle volume">
@@ -175,7 +181,7 @@
                 </button>
                 <div class="panel-inner showreel-inner" id="cookies-inner">
                     <div class="showreel-video-wrap">
-                        <video id="cookies-video" data-src="https://pub-16ade1a1d97a4da09001e687bfb97ae7.r2.dev/DoYouAcceptCookies%3F.mp4" autoplay muted loop webkit-playsinline playsinline></video>
+                        <video id="cookies-video" data-src="https://pub-16ade1a1d97a4da09001e687bfb97ae7.r2.dev/cookies-light.mp4" muted loop webkit-playsinline playsinline></video>
                         <button class="play-btn" id="cookies-play-btn" aria-label="Play/Pause"><svg class="play-icon" width="20" height="20" viewBox="0 0 24 24"><polygon points="6,3 20,12 6,21" fill="white"/></svg><svg class="pause-icon" width="20" height="20" viewBox="0 0 24 24"><rect x="5" y="3" width="4" height="18" rx="1" fill="white"/><rect x="15" y="3" width="4" height="18" rx="1" fill="white"/></svg></button>
                         <div class="video-timeline" id="cookies-timeline"><div class="timeline-progress" id="cookies-progress" style="background:#5470FF"></div></div>
                         <button class="vol-btn" id="cookies-vol" aria-label="Toggle volume">
@@ -186,6 +192,7 @@
                     <div class="cookies-right">
                         <div class="showreel-meta">
                             <span class="tab-type">Personal</span>
+                            <span class="showreel-title opened-title">Do you accept cookies?</span>
                             <span class="showreel-sub">I am currently in the final stages of producing an original animated short film, set for completion by the end of 2025, with plans to submit it to film festivals throughout 2026. Created entirely in Adobe After Effects, the film explores a unique narrative in which the main character experiences a physical cyber attack and is pulled into his phone.</span>
                             <span class="showreel-sub">Working independently on this project has been both challenging and rewarding. It has allowed me to manage my own timeline, develop a strong creative vision, and build something I'm proud to share.</span>
                         </div>
@@ -207,7 +214,7 @@
                 </button>
                 <div class="panel-inner showreel-inner jellycat-inner">
                     <div class="showreel-video-wrap">
-                        <video id="jellycat-video" data-src="https://pub-16ade1a1d97a4da09001e687bfb97ae7.r2.dev/Bumping%20into%20Buddies%2010sLoop%20CPR.mp4" autoplay muted loop webkit-playsinline playsinline></video>
+                        <video id="jellycat-video" data-src="https://pub-16ade1a1d97a4da09001e687bfb97ae7.r2.dev/Bumping%20into%20Buddies%2010sLoop%20CPR.mp4" muted loop webkit-playsinline playsinline></video>
                         <button class="play-btn" id="jellycat-play-btn" aria-label="Play/Pause"><svg class="play-icon" width="20" height="20" viewBox="0 0 24 24"><polygon points="6,3 20,12 6,21" fill="white"/></svg><svg class="pause-icon" width="20" height="20" viewBox="0 0 24 24"><rect x="5" y="3" width="4" height="18" rx="1" fill="white"/><rect x="15" y="3" width="4" height="18" rx="1" fill="white"/></svg></button>
                         <button class="vol-btn" id="jellycat-vol" aria-label="Toggle volume">
                             <svg class="vol-on" width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M11 5L6 9H2v6h4l5 4V5z" fill="currentColor"/><path d="M15.5 8.5a5 5 0 0 1 0 7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M19 5a10 10 0 0 1 0 14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
@@ -233,7 +240,8 @@
                 <button class="expand-btn" id="pixels-expand" aria-label="Expand"><svg class="expand-icon" width="24" height="24" viewBox="0 0 22 22" fill="none"><path d="M2 2l7 7M2 2h6M2 2v6" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 20l-7-7M20 20h-6M20 20v-6" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg><svg class="collapse-icon" width="24" height="24" viewBox="0 0 22 22" fill="none"><path d="M9 2v6H3M9 8L2 2M13 20v-6h6M13 14l7 6" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
                 <div class="panel-inner showreel-inner pixels-inner">
                     <div class="showreel-video-wrap">
-                        <video id="pixels-video" class="pixels-vid" data-src="https://pub-16ade1a1d97a4da09001e687bfb97ae7.r2.dev/Showreel_May_2026mp4.mp4" autoplay muted loop webkit-playsinline playsinline></video>
+                        <video id="pixels-video" class="pixels-vid" data-src="https://pub-16ade1a1d97a4da09001e687bfb97ae7.r2.dev/44-pixels-light.mp4" muted loop webkit-playsinline playsinline></video>
+                        <button class="play-btn" id="pixels-play-btn" aria-label="Play/Pause"><svg class="play-icon" width="20" height="20" viewBox="0 0 24 24"><polygon points="6,3 20,12 6,21" fill="white"/></svg><svg class="pause-icon" width="20" height="20" viewBox="0 0 24 24"><rect x="5" y="3" width="4" height="18" rx="1" fill="white"/><rect x="15" y="3" width="4" height="18" rx="1" fill="white"/></svg></button>
                         <button class="vol-btn" id="pixels-vol" aria-label="Toggle volume">
                             <svg class="vol-on" width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M11 5L6 9H2v6h4l5 4V5z" fill="currentColor"/><path d="M15.5 8.5a5 5 0 0 1 0 7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M19 5a10 10 0 0 1 0 14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
                             <svg class="vol-off" width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M11 5L6 9H2v6h4l5 4V5z" fill="currentColor"/><line x1="23" y1="9" x2="17" y2="15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><line x1="17" y1="9" x2="23" y2="15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
@@ -304,7 +312,7 @@
                     </div>
                     <div class="bolt6-right">
                         <div class="showreel-video-wrap">
-                            <video id="bolt6-video" data-src="https://pub-16ade1a1d97a4da09001e687bfb97ae7.r2.dev/Bolt6Linkedin.mp4" autoplay muted loop webkit-playsinline playsinline></video>
+                            <video id="bolt6-video" data-src="https://pub-16ade1a1d97a4da09001e687bfb97ae7.r2.dev/bolt6-light.mp4" muted loop webkit-playsinline playsinline></video>
                             <button class="play-btn" id="bolt6-play-btn" aria-label="Play/Pause"><svg class="play-icon" width="20" height="20" viewBox="0 0 24 24"><polygon points="6,3 20,12 6,21" fill="white"/></svg><svg class="pause-icon" width="20" height="20" viewBox="0 0 24 24"><rect x="5" y="3" width="4" height="18" rx="1" fill="white"/><rect x="15" y="3" width="4" height="18" rx="1" fill="white"/></svg></button>
                             <button class="vol-btn" id="bolt6-vol" aria-label="Toggle volume">
                                 <svg class="vol-on" width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M11 5L6 9H2v6h4l5 4V5z" fill="currentColor"/><path d="M15.5 8.5a5 5 0 0 1 0 7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M19 5a10 10 0 0 1 0 14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
@@ -321,7 +329,8 @@
                 <button class="expand-btn" id="chinatown-expand" aria-label="Expand"><svg class="expand-icon" width="24" height="24" viewBox="0 0 22 22" fill="none"><path d="M2 2l7 7M2 2h6M2 2v6" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 20l-7-7M20 20h-6M20 20v-6" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg><svg class="collapse-icon" width="24" height="24" viewBox="0 0 22 22" fill="none"><path d="M9 2v6H3M9 8L2 2M13 20v-6h6M13 14l7 6" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
                 <div class="panel-inner showreel-inner side">
                     <div class="showreel-video-wrap square">
-                        <video id="chinatown-video" data-src="https://pub-16ade1a1d97a4da09001e687bfb97ae7.r2.dev/china%20town%20square.mp4" autoplay muted loop webkit-playsinline playsinline></video>
+                        <video id="chinatown-video" data-src="https://pub-16ade1a1d97a4da09001e687bfb97ae7.r2.dev/china%20town%20square.mp4" muted loop webkit-playsinline playsinline></video>
+                        <button class="play-btn" id="chinatown-play-btn" aria-label="Play/Pause"><svg class="play-icon" width="20" height="20" viewBox="0 0 24 24"><polygon points="6,3 20,12 6,21" fill="white"/></svg><svg class="pause-icon" width="20" height="20" viewBox="0 0 24 24"><rect x="5" y="3" width="4" height="18" rx="1" fill="white"/><rect x="15" y="3" width="4" height="18" rx="1" fill="white"/></svg></button>
                     </div>
                     <div class="showreel-meta">
                         <span class="tab-type">Client</span>
@@ -339,23 +348,24 @@
                     </button>
                     <div class="myth-grid">
                         <div class="myth-video-wrap">
-                            <video class="myth-video" data-src="https://pub-16ade1a1d97a4da09001e687bfb97ae7.r2.dev/OB_AV_2A_SHOT%2034%20WATCH%20TOWER%20REVEAL%20MOTION%20TEST_01_1.mp4" autoplay muted loop webkit-playsinline playsinline></video>
+                            <video class="myth-video" data-src="https://pub-16ade1a1d97a4da09001e687bfb97ae7.r2.dev/OB_AV_2A_SHOT%2034%20WATCH%20TOWER%20REVEAL%20MOTION%20TEST_01_1.mp4" muted loop webkit-playsinline playsinline></video>
                         </div>
                         <div class="myth-video-wrap">
-                            <video class="myth-video" data-src="https://pub-16ade1a1d97a4da09001e687bfb97ae7.r2.dev/web_ZA_TOC_AV_4B_04_0100_Queenstyleframe_v0010_LC_1.mp4" autoplay muted loop webkit-playsinline playsinline></video>
+                            <video class="myth-video" data-src="https://pub-16ade1a1d97a4da09001e687bfb97ae7.r2.dev/web_ZA_TOC_AV_4B_04_0100_Queenstyleframe_v0010_LC_1.mp4" muted loop webkit-playsinline playsinline></video>
                         </div>
                         <div class="myth-video-wrap">
-                            <video class="myth-video" data-src="https://pub-16ade1a1d97a4da09001e687bfb97ae7.r2.dev/web_ZA_TOC_AV_4B_04_0150_noble_v009_LC_1_1.mp4" autoplay muted loop webkit-playsinline playsinline></video>
+                            <video class="myth-video" data-src="https://pub-16ade1a1d97a4da09001e687bfb97ae7.r2.dev/web_ZA_TOC_AV_4B_04_0150_noble_v009_LC_1_1.mp4" muted loop webkit-playsinline playsinline></video>
                         </div>
                         <div class="myth-video-wrap">
-                            <video class="myth-video" data-src="https://pub-16ade1a1d97a4da09001e687bfb97ae7.r2.dev/web_ZA_TOC_AV_4B_04_0170_Animation_v007_LC.aep_1.mp4" autoplay muted loop webkit-playsinline playsinline></video>
+                            <video class="myth-video" data-src="https://pub-16ade1a1d97a4da09001e687bfb97ae7.r2.dev/web_ZA_TOC_AV_4B_04_0170_Animation_v007_LC.aep_1.mp4" muted loop webkit-playsinline playsinline></video>
                         </div>
                         <div class="myth-video-wrap">
-                            <video class="myth-video" data-src="https://pub-16ade1a1d97a4da09001e687bfb97ae7.r2.dev/web_ZA_TOC_AV_4B_04_0200_Animation_v008_LC_1.mp4" autoplay muted loop webkit-playsinline playsinline></video>
+                            <video class="myth-video" data-src="https://pub-16ade1a1d97a4da09001e687bfb97ae7.r2.dev/web_ZA_TOC_AV_4B_04_0200_Animation_v008_LC_1.mp4" muted loop webkit-playsinline playsinline></video>
                         </div>
                     </div>
                     <div class="myth-meta">
                         <span class="tab-type">Client</span>
+                            <span class="showreel-title opened-title">Myth Studio</span>
                         <span class="showreel-sub">Subtle animations made in After Effects using plugins like Limber 2 and puppet pins, for an exhibition on the UAE's ancient history at the Zeyhad National Museum. It was important for the client to maintain the watercolour style of the images despite the movement. This required precision when cutting out figures — I used the texture in their ancient clothes to my advantage, using creases as natural cut lines.</span>
                     </div>
                     <div id="myth-spotlight">
@@ -366,12 +376,14 @@
                 </div>
                 <div class="panel-lock" id="myth-lock">
                     <form class="lock-form" id="myth-form">
+                        <p class="lock-title">This project is private</p>
                         <div class="lock-pill">
-                            <input type="password" class="lock-input" id="myth-input" placeholder="Password" autocomplete="off">
+                            <input type="password" class="lock-input" id="myth-input" placeholder="Password" aria-label="Password" autocomplete="off">
                             <button type="submit" class="lock-btn" aria-label="Unlock">
                                 <svg width="18" height="22" viewBox="0 0 18 22" fill="none"><rect x="1" y="10" width="16" height="11" rx="3" fill="#000"/><path d="M4 10V7a5 5 0 0 1 10 0v3" stroke="#000" stroke-width="2.5" stroke-linecap="round"/></svg>
                             </button>
                         </div>
+                        <p class="lock-help"><span id="myth-error" role="alert"></span><a href="mailto:luke@lukecottrell.co.uk?subject=Myth%20Studio%20project%20access">Ask me for the password</a></p>
                     </form>
                     <div class="lock-open">
                         <button class="lock-open-btn" id="myth-relock" aria-label="Lock">
@@ -388,7 +400,7 @@
                 <div class="panel-inner showreel-inner side">
                     <div class="rye-videos">
                         <div class="showreel-video-wrap portrait">
-                            <video id="rye-video" data-src="https://pub-16ade1a1d97a4da09001e687bfb97ae7.r2.dev/rye_final.mp4" autoplay muted loop webkit-playsinline playsinline webkit-playsinline></video>
+                            <video id="rye-video" data-src="https://pub-16ade1a1d97a4da09001e687bfb97ae7.r2.dev/rye_final.mp4" muted loop webkit-playsinline playsinline webkit-playsinline></video>
                             <button class="play-btn" id="rye-play-btn" aria-label="Play/Pause"><svg class="play-icon" width="20" height="20" viewBox="0 0 24 24"><polygon points="6,3 20,12 6,21" fill="white"/></svg><svg class="pause-icon" width="20" height="20" viewBox="0 0 24 24"><rect x="5" y="3" width="4" height="18" rx="1" fill="white"/><rect x="15" y="3" width="4" height="18" rx="1" fill="white"/></svg></button>
                             <button class="vol-btn" id="rye-vol" aria-label="Toggle volume">
                                 <svg class="vol-on" width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M11 5L6 9H2v6h4l5 4V5z" fill="currentColor"/><path d="M15.5 8.5a5 5 0 0 1 0 7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M19 5a10 10 0 0 1 0 14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
@@ -396,7 +408,7 @@
                             </button>
                         </div>
                         <div class="showreel-video-wrap portrait">
-                            <video id="cycling-video" data-src="https://pub-16ade1a1d97a4da09001e687bfb97ae7.r2.dev/Cycling%20main%20test%201.mp4" autoplay muted loop webkit-playsinline playsinline webkit-playsinline></video>
+                            <video id="cycling-video" data-src="https://pub-16ade1a1d97a4da09001e687bfb97ae7.r2.dev/rye-lane-cycling-light.mp4" muted loop webkit-playsinline playsinline webkit-playsinline></video>
                             <button class="play-btn" id="cycling-play-btn" aria-label="Play/Pause"><svg class="play-icon" width="20" height="20" viewBox="0 0 24 24"><polygon points="6,3 20,12 6,21" fill="white"/></svg><svg class="pause-icon" width="20" height="20" viewBox="0 0 24 24"><rect x="5" y="3" width="4" height="18" rx="1" fill="white"/><rect x="15" y="3" width="4" height="18" rx="1" fill="white"/></svg></button>
                             <button class="vol-btn" id="cycling-vol" aria-label="Toggle volume">
                                 <svg class="vol-on" width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M11 5L6 9H2v6h4l5 4V5z" fill="currentColor"/><path d="M15.5 8.5a5 5 0 0 1 0 7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M19 5a10 10 0 0 1 0 14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
@@ -416,7 +428,7 @@
                 <button class="expand-btn" id="divingboard-expand" aria-label="Expand"><svg class="expand-icon" width="24" height="24" viewBox="0 0 22 22" fill="none"><path d="M2 2l7 7M2 2h6M2 2v6" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 20l-7-7M20 20h-6M20 20v-6" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg><svg class="collapse-icon" width="24" height="24" viewBox="0 0 22 22" fill="none"><path d="M9 2v6H3M9 8L2 2M13 20v-6h6M13 14l7 6" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
                 <div class="panel-inner showreel-inner">
                     <div class="showreel-video-wrap" id="divingboard-wrap">
-                        <video id="divingboard-video" data-src="https://pub-16ade1a1d97a4da09001e687bfb97ae7.r2.dev/maddie%20and%20triggs%20response%201.mp4" autoplay muted loop webkit-playsinline playsinline></video>
+                        <video id="divingboard-video" data-src="https://pub-16ade1a1d97a4da09001e687bfb97ae7.r2.dev/diving-board-light.mp4" muted loop webkit-playsinline playsinline></video>
                         <button class="play-btn" id="divingboard-play-btn" aria-label="Play/Pause"><svg class="play-icon" width="20" height="20" viewBox="0 0 24 24"><polygon points="6,3 20,12 6,21" fill="white"/></svg><svg class="pause-icon" width="20" height="20" viewBox="0 0 24 24"><rect x="5" y="3" width="4" height="18" rx="1" fill="white"/><rect x="15" y="3" width="4" height="18" rx="1" fill="white"/></svg></button>
                         <button class="vol-btn" id="divingboard-vol" aria-label="Toggle volume">
                             <svg class="vol-on" width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M11 5L6 9H2v6h4l5 4V5z" fill="currentColor"/><path d="M15.5 8.5a5 5 0 0 1 0 7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M19 5a10 10 0 0 1 0 14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>

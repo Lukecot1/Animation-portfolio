@@ -714,15 +714,6 @@ video::-webkit-media-controls-start-playback-button {
     display: none;
 }
 
-/* Showreel panel — dark text on grey background */
-.panel[data-index="0"] .tab-type      { color: rgba(0, 0, 0, 0.45); }
-.panel[data-index="0"] .showreel-title { color: #000; }
-.panel[data-index="0"] .showreel-sub   { color: rgba(0, 0, 0, 0.55); }
-
-.panel[data-index="1"] .tab-type       { color: rgba(0, 0, 0, 0.45); }
-.panel[data-index="1"] .showreel-title  { color: #000; }
-.panel[data-index="1"] .showreel-sub    { color: rgba(0, 0, 0, 0.55); }
-
 /* TEAM GRID */
 
 .team-inner {
@@ -1259,26 +1250,6 @@ video::-webkit-media-controls-start-playback-button {
         overflow-y: auto;
     }
 
-    /* 44 Pixels expanded */
-    .panel[data-index="4"].expanded .pixels-inner {
-        flex-direction: column !important;
-        align-items: stretch !important;
-        justify-content: flex-start !important;
-        overflow: hidden !important;
-    }
-    .panel[data-index="4"].expanded .pixels-inner .showreel-video-wrap {
-        flex: 0 0 auto !important;
-        width: 100% !important;
-        max-height: 44vh;
-        aspect-ratio: 16 / 9;
-    }
-    .panel[data-index="4"].expanded .pixels-inner .showreel-meta {
-        flex: 1 1 0 !important;
-        min-height: 0 !important;
-        overflow-y: auto !important;
-        justify-content: flex-start !important;
-    }
-
     /* 44 Pixels unexpanded — Nest Hub: keep video as main focus, stats strip already handled globally */
     .panel[data-index="4"].active:not(.expanded) .pixels-inner .showreel-meta {
         flex: 0 0 auto;
@@ -1532,7 +1503,7 @@ video::-webkit-media-controls-start-playback-button {
         min-height: unset;
         border-radius: 10px;
     }
-    #divingboard-wrap {
+    .panel:not(.expanded) #divingboard-wrap {
         flex: 1 !important;
         aspect-ratio: unset !important;
         min-height: 0 !important;
@@ -1619,12 +1590,6 @@ video::-webkit-media-controls-start-playback-button {
         order: 1;
         flex: 0 0 auto;
         width: 100%;
-    }
-    .panel[data-index="5"].expanded .bolt6-right > .showreel-video-wrap {
-        flex: 0 0 auto !important;
-        width: 100% !important;
-        aspect-ratio: 16 / 9 !important;
-        align-self: auto;
     }
     .panel[data-index="5"].expanded .showreel-inner > .showreel-meta {
         order: 2;
@@ -1820,4 +1785,295 @@ video::-webkit-media-controls-start-playback-button {
     .panel.expanded .style-frames { grid-template-columns: 1fr 1fr; }
     .bolt6-rive-canvas { width: 140px; height: 140px; }
     #jellycat-frames   { grid-template-columns: repeat(2, 1fr); }
+}
+
+
+/* ═══ USABILITY LAYER ═══════════════════════════════════════════════════════
+   Named tabs, readable text, clear buttons, focus styles, reduced motion.
+   Kept last so it wins over the layout rules above. */
+
+/* Text colour that reads on each panel colour */
+.panel { --ink: #fff; }
+.panel[data-index="0"], .panel[data-index="1"], .panel[data-index="3"],
+.panel[data-index="7"], .panel[data-index="9"], .panel[data-index="10"] { --ink: #000; }
+
+.panel .tab-type,
+.panel .showreel-title,
+.panel .showreel-sub,
+.panel .showreel-link,
+.panel .pixels-stat-label,
+.panel .pixels-stats-oneline { color: var(--ink); }
+
+.panel .tab-type       { font-size: 12px; opacity: 0.8; }
+.panel .showreel-title { font-size: 24px; flex-shrink: 0; }
+.panel .showreel-sub   { font-size: 16px; font-weight: 400; line-height: 1.45; max-width: 72ch; }
+.panel .showreel-meta  { gap: 10px; }
+.panel .pixels-stats-label { font-size: 12px !important; opacity: 0.8 !important; }
+.panel .pixels-stat-label  { font-size: 12px; opacity: 0.8; }
+.panel .pixels-stats-oneline { font-size: 14px; white-space: normal; line-height: 1.45; }
+
+/* Header */
+.nav-id   { display: flex; flex-direction: column; }
+.nav-name { transform: translateX(-7px); }
+.nav-links { gap: 4px; flex-direction: row; align-items: center; }
+.nav-social { padding: 8px 10px; }
+.nav-cta { background: #000; color: #fff; border-radius: 100px; padding: 8px 18px; margin-left: 8px; }
+
+/* Title row */
+.title-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-shrink: 0; }
+.title-row .page-title { min-width: 0; padding: 16px 0; min-height: calc(1em + 32px); }
+
+/* Closed tabs: an invisible button, so they work with a keyboard and screen readers */
+.tab-label { position: absolute; inset: 0; z-index: 4; background: none; border: none; border-radius: inherit; }
+.panel.active .tab-label { pointer-events: none; visibility: hidden; }
+.has-expanded .tab-label { visibility: hidden; }
+
+/* View project / Close */
+.panel .expand-btn {
+    top: 16px; right: 16px;
+    width: auto; height: 40px; padding: 0 14px 0 16px; gap: 8px;
+    background: #fff; color: #000; border-radius: 100px;
+    font: 400 14px/1 'Aeonik', sans-serif;
+}
+.panel .expand-btn:hover { opacity: 1; background: #000; color: #fff; }
+.expand-btn svg { width: 16px; height: 16px; }
+.expand-btn svg path { stroke: currentColor; }
+
+/* Larger grab area for the thin scrub bar */
+.video-timeline::before { content: ''; position: absolute; inset: -10px 0 -5px; }
+.timeline-progress { background: #fff; position: relative; }
+
+/* Myth Studio: keep the artwork clear of the button */
+.panel .myth-content-inner { padding-top: 68px; }
+
+/* Private project */
+.lock-form { width: 280px; text-align: center; color: var(--ink); }
+.lock-title { font-size: 20px; margin-bottom: 14px; }
+.lock-help  { font-size: 14px; line-height: 1.5; margin-top: 14px; }
+.lock-help span { display: block; }
+.lock-help a { color: inherit; text-underline-offset: 3px; }
+.lock-input::placeholder { color: #6b6b6b; }
+@keyframes lockShake { 20%, 60% { transform: translateX(-7px); } 40%, 80% { transform: translateX(7px); } }
+.lock-pill.shake { animation: lockShake 0.35s ease; }
+
+#content-loader { width: 60px; height: 60px; }
+
+/* Mobile menu */
+#mobile-menu .menu-cta { background: #000; color: #fff; border-radius: 100px; padding: 14px 28px 16px; line-height: 1; }
+
+/* Keyboard focus */
+:focus-visible { outline: 3px solid #000; outline-offset: 3px; }
+.panel :focus-visible { outline-color: var(--ink); }
+.panel .tab-label:focus-visible { outline-offset: -5px; }
+.lock-input:focus-visible { outline: none; }
+.lock-pill:focus-within { box-shadow: 0 0 0 3px #000; }
+
+/* Closed-up panels: a short intro beside the type label */
+@media (min-width: 769px) and (orientation: landscape) {
+    .panel .panel-inner { padding-left: 32px; padding-right: 32px; padding-bottom: 28px; }
+    .panel.active:not(.expanded) .tab-type + .showreel-sub,
+    .panel.active:not(.expanded) .tab-type + .showreel-title + .showreel-sub {
+        display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+        flex-shrink: 0;
+    }
+    .panel.active:not(.expanded) .showreel-meta { gap: 6px; }
+}
+
+@media (max-width: 768px), (orientation: portrait) {
+    .nav { padding-bottom: 4px; }
+    .nav-name { transform: translateX(-14px); }
+    .title-row .page-title { flex: 1 1 auto; padding: 10px 0; min-height: calc(1em + 20px); }
+
+    .panel .expand-btn { top: 12px; right: 12px; }
+    .panel:has(> .expand-btn) .panel-inner { padding-top: 62px; }
+    .panel .showreel-sub,
+    .showreel-inner.side .showreel-meta .showreel-sub { font-size: 15px; }
+    /* Closed-up: one short intro, the rest waits behind View project */
+    .panel.active:not(.expanded) .tab-type ~ .showreel-sub { display: none; }
+    .panel.active:not(.expanded) .tab-type + .showreel-sub,
+    .panel.active:not(.expanded) .showreel-title + .showreel-sub {
+        display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; flex-shrink: 0; order: 0;
+    }
+    .panel[data-index="4"].active:not(.expanded) .showreel-meta .showreel-title { display: none; }
+    .panel .pixels-stats-oneline { flex-shrink: 0; }
+}
+
+@media (max-width: 430px) {
+    .panel { min-height: 14px; }
+    .tab-row { gap: 6px; }
+    .nav-name { transform: translateX(-28px); }
+    .title-row .page-title { font-size: 22px; line-height: 1.1; }
+}
+
+/* Phone held sideways: give the height to the work */
+@media (max-height: 500px) and (orientation: landscape) {
+    body { padding: 10px 16px; }
+    .nav { padding-bottom: 0; }
+    .nav-social { padding: 4px 8px; }
+    .title-row .page-title { font-size: 24px; padding: 4px 0; min-height: calc(1em + 8px); }
+    .title-row { padding-bottom: 6px; }
+    .panel .panel-inner,
+    .panel:has(> .expand-btn) .panel-inner { padding: 12px; }
+    .panel .expand-btn { top: 12px; right: 12px; }
+    .panel.active:not(.expanded) .showreel-meta,
+    .panel.active:not(.expanded) .myth-meta { display: none; }
+}
+
+/* ─── Opened projects ───
+   The whole frame fills the width with even margins; text and stills scroll below.
+   !important because the older per-project rules above squeeze everything into one screen. */
+.opened-title { display: none; }
+.panel.expanded .opened-title { display: block; }
+
+.move-ghost { position: fixed; pointer-events: none; }
+body:has(.has-expanded) .title-row { height: 0; padding: 0; overflow: hidden; opacity: 0; }
+
+/* Panel curve 24px = 12px margin + 12px footage curve, so the corners run parallel.
+   Words sit further in than the footage, clear of the panel's curve. */
+.panel.expanded { container-type: size; --pill: 24px; }
+.panel.expanded .expand-btn { top: calc(var(--ext-t) + var(--pill)); right: var(--pill); }
+
+/* Edges show where there is more to see. An opened panel always reaches the page edge and
+   clip-path draws its outline: rounded with a margin where the content ends, flat and running
+   off the page where it carries on. Only the outline changes, so nothing inside moves.
+   main.js sets .more-above / .more-below from the scroll position. */
+body { --page: 24px; }
+body:has(.has-expanded) { padding-bottom: 0; }
+.panel.expanded {
+    --ext-t: 0px;              /* space above the panel that it may grow into */
+    --ext-b: var(--page);      /* and below */
+    --cut-t: var(--ext-t); --cut-b: var(--ext-b);
+    --round-t: 24px;       --round-b: 24px;
+    border-radius: 0 !important;
+    clip-path: inset(var(--cut-t) 0 var(--cut-b) 0 round var(--round-t) var(--round-t) var(--round-b) var(--round-b));
+    transition: clip-path 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.panel.expanded.more-above { --cut-t: 0px; --round-t: 0px; }
+.panel.expanded.more-below { --cut-b: 0px; --round-b: 0px; }
+.panel.expanded .panel-inner {
+    --gap: 12px;
+    --top: calc(var(--ext-t) + 12px);
+    --text-in: 24px;
+    --ar: 1.7778;
+    --peek: 0px;
+    --hero-h: calc(100cqh - var(--top) - var(--peek));
+    --hero-w: calc(100cqw - 2 * var(--gap)); /* always the full width, so the margins match all round */
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    gap: 24px !important;
+    padding: var(--top) var(--gap) calc(var(--ext-b) + 36px) !important;
+    overflow: hidden auto !important;
+    overscroll-behavior: contain;
+}
+.panel[data-index="5"].expanded .panel-inner { --ar: 1.5643; }
+
+.panel.expanded .showreel-video-wrap {
+    flex: none !important; align-self: center !important;
+    width: var(--hero-w) !important; max-width: none !important;
+    height: auto !important; min-height: 0 !important; max-height: none !important;
+    aspect-ratio: var(--ar) !important; margin: 0 !important; border-radius: 12px !important;
+}
+.panel.expanded .showreel-video-wrap video { height: 100% !important; max-height: none !important; }
+
+.panel.expanded .showreel-meta,
+.panel.expanded .myth-meta,
+.panel.expanded .cookies-right,
+.panel.expanded .jellycat-right {
+    flex: none !important; width: 100% !important; max-width: var(--hero-w) !important; height: auto !important; max-height: none !important;
+    overflow: visible !important; justify-content: flex-start !important; padding: 0 !important; margin: 0 !important;
+}
+.panel.expanded .showreel-meta,
+.panel.expanded .myth-meta { padding-inline: var(--text-in) !important; }
+.panel.expanded .cookies-right,
+.panel.expanded .jellycat-right { display: flex !important; gap: 28px !important; }
+.panel.expanded .showreel-meta { gap: 14px; }
+.panel.expanded .showreel-meta::before,
+.panel.expanded .showreel-meta::after { display: none !important; }
+.panel.expanded .showreel-title { font-size: 28px; line-height: 32px; white-space: normal; }
+.panel.expanded .showreel-sub:not(.pixels-stats-label) { font-size: 18px; line-height: 1.5; }
+
+.panel.expanded .style-frames {
+    display: grid !important; width: 100% !important; gap: 12px !important;
+    grid-template-columns: repeat(auto-fill, minmax(max(min(100%, 240px), 22%), 1fr)) !important;
+}
+.panel.expanded .jellycat-right .showreel-meta { order: 0 !important; }
+.panel.expanded .jellycat-right .style-frames { order: 1 !important; }
+.panel.expanded .style-frames img { width: 100%; height: auto; aspect-ratio: auto !important; border-radius: 12px; }
+
+/* Bolt 6: footage, words, then the interactive character */
+.panel[data-index="5"].expanded .bolt6-right { display: contents !important; }
+.panel[data-index="5"].expanded .showreel-video-wrap { order: 0; }
+.panel[data-index="5"].expanded .showreel-meta { order: 1 !important; align-self: center !important; }
+.panel[data-index="5"].expanded .bolt6-rive-wrap { order: 2; }
+
+/* Myth Studio */
+.panel[data-index="7"].expanded .myth-grid {
+    display: flex !important; flex-wrap: wrap; justify-content: center; gap: 12px !important; flex: none !important; width: 100%;
+}
+.panel[data-index="7"].expanded .myth-meta { display: flex; flex-direction: column; gap: 14px; }
+/* Its Close button sits inside the scrolling area, so pin it */
+.panel[data-index="7"].expanded .expand-btn {
+    position: sticky; top: calc(var(--ext-t) + var(--pill) - var(--top)); right: auto; flex: none; align-self: flex-end;
+    margin: calc(var(--ext-t) + var(--pill) - var(--top)) calc(var(--pill) - var(--gap)) calc(var(--top) - var(--ext-t) - var(--pill) - 64px) 0;
+}
+.panel[data-index="7"].expanded .myth-grid { --w: calc(100cqw - 2 * var(--gap)); }
+/* Two pieces then three, each row filling the width exactly */
+.panel[data-index="7"].expanded .myth-video-wrap { flex: none; border-radius: 12px; aspect-ratio: 9 / 16; width: calc((var(--w) - 24.5px) / 3); }
+.panel[data-index="7"].expanded .myth-video-wrap:nth-child(1) { aspect-ratio: 8 / 9; width: calc((var(--w) - 12.5px) * 0.6124); }
+.panel[data-index="7"].expanded .myth-video-wrap:nth-child(2) { width: calc((var(--w) - 12.5px) * 0.3876); }
+.panel[data-index="7"].expanded .myth-video { width: 100%; height: 100%; object-fit: cover; }
+
+/* Rye Lane: two tall videos side by side */
+.panel[data-index="8"].expanded .panel-inner { --ar: 0.5625; --hero-w: 100%; }
+.panel[data-index="8"].expanded .rye-videos {
+    display: flex !important; flex: none !important; gap: 12px !important; justify-content: center !important;
+    width: auto !important; max-width: none !important; height: auto !important; max-height: none !important; padding: 0 !important; margin: 0 !important;
+}
+.panel[data-index="8"].expanded .rye-videos .showreel-video-wrap.portrait {
+    width: min(var(--hero-h) * 0.5625, 50cqw - var(--gap) - 6px) !important;
+}
+
+/* Square and tall footage: full height on the left, words beside it */
+.panel[data-index="3"].expanded .panel-inner,
+.panel[data-index="6"].expanded .panel-inner { --ar: 1; }
+@media (min-width: 769px) and (orientation: landscape) {
+    .panel[data-index="3"].expanded .panel-inner,
+    .panel[data-index="6"].expanded .panel-inner,
+    .panel[data-index="8"].expanded .panel-inner { flex-direction: row !important; align-items: flex-start !important; gap: 40px !important; }
+    .panel[data-index="3"].expanded .panel-inner,
+    .panel[data-index="6"].expanded .panel-inner { --hero-w: min(var(--hero-h), 60cqw); }
+    .panel:is([data-index="3"], [data-index="6"], [data-index="8"]).expanded .panel-inner { --peek: calc(var(--ext-b) + 12px); padding-bottom: calc(var(--ext-b) + 12px) !important; }
+    .panel[data-index="3"].expanded .showreel-video-wrap,
+    .panel[data-index="6"].expanded .showreel-video-wrap,
+    .panel[data-index="8"].expanded .rye-videos { align-self: flex-start !important; position: sticky; top: 0; }
+    .panel[data-index="8"].expanded .rye-videos .showreel-video-wrap.portrait { width: min(var(--hero-h) * 0.5625, 31.5cqw) !important; }
+    .panel[data-index="3"].expanded .jellycat-right,
+    .panel[data-index="6"].expanded .showreel-meta,
+    .panel[data-index="8"].expanded .showreel-meta { flex: 1 1 0 !important; width: auto !important; max-width: none !important; padding: 76px 0 24px !important; }
+    .panel[data-index="3"].expanded .showreel-meta { padding-inline: 0 var(--text-in) !important; }
+    .panel:is([data-index="6"], [data-index="8"]).expanded .showreel-meta { padding-right: var(--text-in) !important; }
+    .panel[data-index="3"].expanded .style-frames { grid-template-columns: 1fr 1fr !important; }
+}
+
+@media (max-width: 768px), (orientation: portrait) {
+    body { --page: 16px; }
+    .panel.expanded .panel-inner { --top: 64px; --text-in: 12px; }
+    .panel.expanded { --pill: 12px; }
+    .panel.expanded .showreel-title { font-size: 26px; }
+    .panel.expanded .showreel-sub:not(.pixels-stats-label) { font-size: 16px; }
+    .panel.expanded .style-frames { grid-template-columns: 1fr 1fr !important; }
+    /* Myth Studio on phones: the tower full width, then two by two */
+    .panel[data-index="7"].expanded .myth-video-wrap,
+    .panel[data-index="7"].expanded .myth-video-wrap:nth-child(2) { width: calc((var(--w) - 12.5px) / 2); }
+    .panel[data-index="7"].expanded .myth-video-wrap:nth-child(1) { width: 100%; }
+}
+
+@media (max-width: 430px) { body { --page: 12px; } }
+@media (max-height: 500px) and (orientation: landscape) { body { --page: 10px; } }
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0ms !important; }
+    .panel.expanded { transition: none; }
 }

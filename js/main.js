@@ -52,7 +52,7 @@ let hoveredPanelIndex = -1;
 
 const CLOSED_W    = 20;
 const CLOSED_H    = 20;
-const CLOSED_H_PHONE = 10;
+const CLOSED_H_PHONE = 14; // slim, but still easy to tap
 const SCROLL_SCALE = 400;
 const LERP_FACTOR  = 14;
 const SNAP_DELAY   = 240;
@@ -102,9 +102,23 @@ const panelTitles = [
     'Present Model Management',  // 10
 ];
 
+// Shareable address for each project, e.g. lukecottrell.co.uk/#jellycat
+const panelSlugs = panelTitles.map(t => t.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''));
+
+// Every closed tab is a real button, named for screen readers but not on screen
+panels.forEach((panel, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'tab-label';
+    btn.setAttribute('aria-label', panelTitles[i]);
+    panel.prepend(btn);
+});
+
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
 function typewriteTitle(text, el) {
     el = el || pageTitle;
     if (text === undefined || text === null) text = '';
+    el.setAttribute('aria-label', text);
     el.innerHTML = '';
     let charIndex = 0;
     text.split(' ').forEach((word, wi) => {
@@ -141,8 +155,7 @@ function isPhone() {
 function renderWidths(fromIdx, toIdx, progress) {
     if (expandedPanelIndex >= 0) return;
     const portrait  = isPortrait();
-    const nearSquare = !portrait && (window.innerWidth / window.innerHeight < 1.4);
-    const closed    = isPhone() ? CLOSED_H_PHONE : (portrait || nearSquare) ? CLOSED_H : CLOSED_W;
+    const closed    = isPhone() ? CLOSED_H_PHONE : portrait ? CLOSED_H : CLOSED_W;
 
     panels.forEach((panel, i) => {
         let grow, basis, radius;
@@ -280,22 +293,63 @@ function renderAt(prog) {
     }
 }
 
-function preloadPanel(idx) {
-    if (idx < 0 || idx >= panels.length) return;
-    const videoMap = {
-        1: ['explainer-video'], 2: ['cookies-video'], 3: ['jellycat-video'], 4: ['pixels-video'],
-        5: ['bolt6-video'],     6: ['chinatown-video'], 8: ['rye-video', 'cycling-video'],
-        9: ['divingboard-video'],
-    };
-    (videoMap[idx] || []).forEach(id => {
-        const v = document.getElementById(id);
-        if (v && v.dataset.src) { v.src = v.dataset.src; delete v.dataset.src; v.load(); }
+// ── Video loading ────────────────────────────────────────────────────────────
+// Browsers only open about six connections to the video host at once, so loading
+// every project together leaves the one on screen waiting. The project on screen
+// loads first, then its neighbours; anything further away gives its connection back.
+const PANEL_VIDEOS = {
+    0: ['showreel-video'],  1: ['explainer-video'], 2: ['cookies-video'],   3: ['jellycat-video'],
+    4: ['pixels-video'],    5: ['bolt6-video'],     6: ['chinatown-video'], 8: ['rye-video', 'cycling-video'],
+    9: ['divingboard-video'],
+};
+const MYTH = 7;
+
+function videosIn(idx) {
+    if (idx === MYTH) return Array.from(document.querySelectorAll('.myth-video'));
+    return (PANEL_VIDEOS[idx] || []).map(id => document.getElementById(id));
+}
+
+function loadVideo(v, preload = 'auto') {
+    if (preload === 'auto' || v.dataset.src) v.preload = preload;
+    if (v.dataset.src) { v.src = v.dataset.src; delete v.dataset.src; v.load(); }
+}
+
+function releaseVideo(v) {
+    if (!v.getAttribute('src')) return;
+    const b = v.buffered;
+    const complete = v.duration && b.length === 1 && b.end(0) >= v.duration - 0.1;
+    if (complete) return; // fully downloaded, costs nothing to keep
+    v.dataset.src = v.getAttribute('src');
+    v.pause();
+    v.removeAttribute('src');
+    v.load();
+}
+
+function releaseOthers(idx) {
+    panels.forEach((_, i) => {
+        const near = i === idx || (idx !== MYTH && i !== MYTH && Math.abs(i - idx) === 1);
+        if (!near) videosIn(i).forEach(releaseVideo);
     });
-    if (idx === 7) {
-        document.querySelectorAll('.myth-video').forEach(v => {
-            if (v.dataset.src) { v.src = v.dataset.src; delete v.dataset.src; v.load(); }
+}
+
+// Once the project on screen can play, get the ones either side ready
+let neighbourTimer = null;
+function warmNeighbours(idx) {
+    clearTimeout(neighbourTimer);
+    // Not on touch devices (mobile data), nor beside Myth Studio, which needs five connections
+    if (idx === MYTH || window.matchMedia('(pointer: coarse)').matches) return;
+    neighbourTimer = setTimeout(function check() {
+        if (videosIn(idx).some(v => v.readyState < 4)) { neighbourTimer = setTimeout(check, 400); return; }
+        [idx + 1, idx - 1].forEach(i => {
+            if (i >= 0 && i < panels.length && i !== MYTH) preloadPanel(i, 'metadata');
         });
-    }
+    }, 400);
+}
+
+function preloadPanel(idx, preload = 'auto') {
+    if (idx < 0 || idx >= panels.length) return;
+    // Myth Studio is locked, so only fetch the file headers until someone starts on the password
+    videosIn(idx).forEach(v => loadVideo(v, idx === MYTH ? 'metadata' : preload));
     if (idx === 10) {
         const iframe = document.getElementById('present-iframe');
         if (iframe && iframe.dataset.src) { iframe.src = iframe.dataset.src; delete iframe.dataset.src; }
@@ -333,6 +387,7 @@ function onSettled() {
     const snapped = Math.round(visualPos);
     if (snapped !== lastSnappedPanel) {
         typewriteTitle(panelTitles[snapped]);
+        history.replaceState(null, '', snapped === 0 ? location.pathname + location.search : '#' + panelSlugs[snapped]);
 
 
         if (lastSnappedPanel === 7 && snapped !== 7) {
@@ -350,24 +405,11 @@ function onSettled() {
         const tryPause = v => { if (v && !v.paused) v.pause(); };
         const tryPlay = v => {
             if (!v) return;
-            if (v.dataset.src) {
-                v.src = v.dataset.src;
-                delete v.dataset.src;
-                v.load();
-                v.addEventListener('canplay', () => v.play().catch(() => {}), { once: true });
-                return;
-            }
-            if (v.error || (!v.src && !v.currentSrc)) {
-                v.load();
-                v.addEventListener('canplay', () => v.play().catch(() => {}), { once: true });
-            } else if (v.readyState < 3) {
-                // networkState 2 = NETWORK_LOADING; if not loading (e.g. fetch was aborted), restart
-                if (v.networkState !== 2) v.load();
-                v.addEventListener('canplay', () => v.play().catch(() => {}), { once: true });
-            } else {
-                v.play().catch(() => {});
-            }
+            loadVideo(v);
+            if (v.error) v.load();
+            v.play().catch(() => {}); // starts as soon as enough has arrived
         };
+        releaseOthers(snapped); // free the connections before asking for this one
 
         if (snapped === 0) tryPlay(showreelVideoEl);  else tryPause(showreelVideoEl);
         if (snapped === 1) tryPlay(explainerVideoEl); else tryPause(explainerVideoEl);
@@ -376,17 +418,8 @@ function onSettled() {
         if (snapped === 4) tryPlay(pixelsVideoEl);    else tryPause(pixelsVideoEl);
         if (snapped === 5) tryPlay(bolt6VideoEl);     else tryPause(bolt6VideoEl);
         if (snapped === 6) tryPlay(chinatownVideoEl); else tryPause(chinatownVideoEl);
-        if (snapped === 8) {
-            const playV = v => {
-                if (v.dataset.src) { v.src = v.dataset.src; delete v.dataset.src; }
-                v.play().catch(() => {
-                    v.load();
-                    v.addEventListener('canplay', () => v.play().catch(() => {}), { once: true });
-                });
-            };
-            playV(ryeVideoEl);
-            playV(cyclingVideoEl);
-        } else { tryPause(ryeVideoEl); tryPause(cyclingVideoEl); }
+        if (snapped === 8) { tryPlay(ryeVideoEl); tryPlay(cyclingVideoEl); }
+        else { tryPause(ryeVideoEl); tryPause(cyclingVideoEl); }
         if (snapped === 9) tryPlay(divingboardVideoEl); else tryPause(divingboardVideoEl);
 
         const presentIframe = document.getElementById('present-iframe');
@@ -406,11 +439,7 @@ function onSettled() {
         position = snapped;
 
         preloadPanel(snapped);
-        // Skip adjacent preloads on mobile — bandwidth competition slows the current panel
-        if (!window.matchMedia('(pointer: coarse)').matches) {
-            preloadPanel(snapped - 1);
-            preloadPanel(snapped + 1);
-        }
+        warmNeighbours(snapped);
     }
 }
 
@@ -423,6 +452,7 @@ function startAnim() {
 
 function moveTo(target) {
     targetPos = Math.max(0, Math.min(panels.length - 1, target));
+    if (reducedMotion.matches) visualPos = targetPos;
     startAnim();
 }
 
@@ -432,11 +462,14 @@ window.addEventListener('wheel', onWheel, { passive: false, capture: true });
 
 function onWheel(e) {
     if (expandedPanelIndex >= 0) return;
-    if (Math.abs(e.deltaY) < 2) return;
+    if (mobileMenu.classList.contains('open')) return;
+    // The tabs run left to right, so a sideways trackpad swipe should move them too
+    const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+    if (Math.abs(delta) < 2) return;
     e.preventDefault();
     e.stopImmediatePropagation();
 
-    targetPos = Math.max(0, Math.min(panels.length - 1, targetPos + e.deltaY / SCROLL_SCALE));
+    targetPos = Math.max(0, Math.min(panels.length - 1, targetPos + delta / SCROLL_SCALE));
     startAnim();
 
     clearTimeout(snapTimer);
@@ -455,7 +488,7 @@ window.addEventListener('touchstart', (e) => {
 }, { passive: true });
 
 window.addEventListener('touchmove', (e) => {
-    if (expandedPanelIndex >= 0) return;
+    if (expandedPanelIndex >= 0 || mobileMenu.classList.contains('open')) return;
     e.preventDefault();
     const deltaY = touchStartY - e.touches[0].clientY;
     if (Math.abs(deltaY) > 10) touchScrolled = true;
@@ -465,7 +498,7 @@ window.addEventListener('touchmove', (e) => {
 }, { passive: false });
 
 window.addEventListener('touchend', (e) => {
-    if (expandedPanelIndex >= 0) return;
+    if (expandedPanelIndex >= 0 || mobileMenu.classList.contains('open')) return;
     clearTimeout(snapTimer);
     const snapped = Math.round(targetPos);
     moveTo(snapped);
@@ -529,18 +562,13 @@ panels.forEach((panel, i) => {
 document.addEventListener('click', (e) => {
     if (expandedPanelIndex < 0) return;
     if (e.target.closest('.panel.expanded')) return;
-    const idx = expandedPanelIndex;
-    panels[idx].classList.remove('expanded');
     collapsePanel();
 });
 
 const navNameEl = document.querySelector('.nav-name');
 function goHome() {
-    if (expandedPanelIndex >= 0) {
-        panels[expandedPanelIndex].classList.remove('expanded');
-        collapsePanel();
-    }
-    moveTo(0);
+    if (expandedPanelIndex >= 0) collapsePanel(() => moveTo(0));
+    else moveTo(0);
 }
 navNameEl.addEventListener('click', goHome);
 navNameEl.addEventListener('touchend', (e) => { e.preventDefault(); goHome(); });
@@ -550,26 +578,64 @@ const burgerBtn    = document.getElementById('burger-btn');
 const mobileMenu   = document.getElementById('mobile-menu');
 const mobileClose  = document.getElementById('mobile-menu-close');
 
-function openMobileMenu()  { mobileMenu.classList.add('open');    burgerBtn.classList.add('open'); }
-function closeMobileMenu() { mobileMenu.classList.remove('open'); burgerBtn.classList.remove('open'); }
+function openMobileMenu() {
+    mobileMenu.classList.add('open');
+    burgerBtn.classList.add('open');
+    burgerBtn.setAttribute('aria-expanded', 'true');
+    mobileClose.focus({ preventScroll: true });
+}
+function closeMobileMenu() {
+    mobileMenu.classList.remove('open');
+    burgerBtn.classList.remove('open');
+    burgerBtn.setAttribute('aria-expanded', 'false');
+}
 
 burgerBtn.addEventListener('click', () => burgerBtn.classList.contains('open') ? closeMobileMenu() : openMobileMenu());
-mobileClose.addEventListener('click', closeMobileMenu);
+mobileClose.addEventListener('click', () => { closeMobileMenu(); burgerBtn.focus({ preventScroll: true }); });
+mobileMenu.querySelectorAll('a').forEach(a => a.addEventListener('click', closeMobileMenu));
 
-document.getElementById('mob-linkedin').addEventListener('click', (e) => {
-    e.preventDefault();
-    closeMobileMenu();
-    window.open('https://www.linkedin.com/in/luke-cottrell-/', '_blank');
+// Go to a project from anywhere, closing an open one first
+function showProject(i) {
+    if (i < 0 || i >= panels.length) return;
+    preloadPanel(i);
+    if (expandedPanelIndex >= 0) {
+        if (i === expandedPanelIndex) return;
+        collapsePanel(() => goTo(i));
+    } else {
+        goTo(i);
+    }
+}
+
+// Keyboard: arrows browse, Escape closes, Space plays or pauses
+document.addEventListener('keydown', (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === 'Escape') {
+        if (mobileMenu.classList.contains('open')) { closeMobileMenu(); burgerBtn.focus(); }
+        else if (expandedPanelIndex >= 0) collapsePanel();
+        return;
+    }
+    if (mobileMenu.classList.contains('open') || e.target.closest('input')) return;
+    const here = Math.round(targetPos);
+    if (e.key === 'ArrowRight') { e.preventDefault(); showProject(here + 1); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); showProject(here - 1); }
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (expandedPanelIndex >= 0) {
+            panels[expandedPanelIndex].querySelector('.panel-inner').scrollBy({ top: e.key === 'ArrowDown' ? 120 : -120, behavior: 'smooth' });
+            return;
+        }
+        showProject(here + (e.key === 'ArrowDown' ? 1 : -1));
+    } else if (e.key === ' ' && !e.target.closest('button, a, [role="link"]')) {
+        const btn = panels[here].querySelector('.play-btn');
+        if (btn) { e.preventDefault(); btn.click(); }
+    }
 });
-document.getElementById('mob-instagram').addEventListener('click', (e) => {
-    e.preventDefault();
-    closeMobileMenu();
-    window.open('https://www.instagram.com/lukecottrellstudio/', '_blank');
-});
-document.getElementById('mob-email').addEventListener('click', (e) => {
-    e.preventDefault();
-    closeMobileMenu();
-    window.open('mailto:luke@lukecottrell.co.uk', '_blank');
+
+navNameEl.addEventListener('keydown', (e) => { if (e.key === 'Enter') goHome(); });
+
+window.addEventListener('hashchange', () => {
+    const i = location.hash ? panelSlugs.indexOf(location.hash.slice(1)) : 0;
+    if (i >= 0 && i !== Math.round(targetPos)) showProject(i);
 });
 
 // Panel hover spring
@@ -644,9 +710,30 @@ if (!window.matchMedia('(pointer: coarse)').matches) {
     });
 }
 
-// Init
+// "View project" / "Close" text on the expand buttons
+const expandBtns = panels.map(panel => {
+    const btn = panel.querySelector('.expand-btn');
+    const label = document.createElement('span');
+    label.className = 'expand-label';
+    btn.prepend(label);
+    return btn;
+});
+function updateExpandBtns() {
+    expandBtns.forEach((btn, i) => {
+        const open = i === expandedPanelIndex;
+        btn.querySelector('.expand-label').textContent = open ? 'Close' : i === 0 ? 'About me' : 'View project';
+        btn.setAttribute('aria-label', open ? 'Close ' + panelTitles[i] : i === 0 ? 'About me' : 'View project: ' + panelTitles[i]);
+        btn.setAttribute('aria-expanded', open);
+    });
+}
+updateExpandBtns();
+
+// Init, opening on the linked project if the address names one
+const startPanel = Math.max(0, panelSlugs.indexOf(location.hash.slice(1)));
+visualPos = targetPos = startPanel;
 renderAt(visualPos);
-typewriteTitle(panelTitles[0]);
+typewriteTitle(panelTitles[startPanel]);
+if (startPanel > 0) preloadPanel(startPanel);
 window.addEventListener('resize', () => renderAt(visualPos));
 
 // Responsive Rive font size
@@ -719,8 +806,12 @@ const loaderRive = new rive.Rive({
     },
 });
 
-const pageLoaded = new Promise(res => window.addEventListener('load', res));
-const minDelay   = new Promise(res => setTimeout(res, 1500));
+// A stalled video can hold back the load event, so never keep visitors on the loader past 4s
+const pageLoaded = new Promise(res => {
+    window.addEventListener('load', res);
+    setTimeout(res, 4000);
+});
+const minDelay   = new Promise(res => setTimeout(res, 900));
 
 const loaderCanvas = document.getElementById('loader-canvas');
 
@@ -729,8 +820,10 @@ Promise.all([pageLoaded, minDelay]).then(() => {
     loaderCanvas.addEventListener('transitionend', () => {
         loaderEl.style.display = 'none';
         loaderRive.cleanup();
-        if (showreelVideoEl) {
-            showreelVideoEl.play();
+        if (Math.round(visualPos) > 0) {
+            onSettled(); // arrived on a project link
+        } else if (showreelVideoEl) {
+            showreelVideoEl.play().catch(() => {});
         }
         // Stagger-reveal panels left→right (desktop) / top→bottom (portrait)
         panels.forEach((panel, i) => {
@@ -738,23 +831,7 @@ Promise.all([pageLoaded, minDelay]).then(() => {
             panel.classList.add('reveal');
         });
 
-        // Stagger-load all panel videos in the background so they're buffered before the user gets there.
-        // 2s head-start for the showreel, then one panel every 700ms.
-        const bgVideoOrder = [
-            'explainer-video', 'cookies-video', 'jellycat-video', 'pixels-video',
-            'bolt6-video', 'chinatown-video', 'rye-video', 'cycling-video', 'divingboard-video',
-        ];
-        bgVideoOrder.forEach((id, i) => {
-            setTimeout(() => {
-                const v = document.getElementById(id);
-                if (v && v.dataset.src) { v.src = v.dataset.src; delete v.dataset.src; v.load(); }
-            }, 2000 + i * 700);
-        });
-        setTimeout(() => {
-            document.querySelectorAll('.myth-video').forEach(v => {
-                if (v.dataset.src) { v.src = v.dataset.src; delete v.dataset.src; v.load(); }
-            });
-        }, 2000 + bgVideoOrder.length * 700);
+        if (startPanel === 0 && lastSnappedPanel === 0) warmNeighbours(0);
     }, { once: true });
 });
 
@@ -828,6 +905,8 @@ setupPlayBtn(showreelVideoEl,    document.getElementById('showreel-play-btn'),  
 setupPlayBtn(explainerVideoEl,   document.getElementById('explainer-play-btn'),  videoWraps[1]);
 setupPlayBtn(cookiesVideoEl,     document.getElementById('cookies-play-btn'),    videoWraps[2]);
 setupPlayBtn(jellycatVideoEl,    document.getElementById('jellycat-play-btn'),   videoWraps[3]);
+setupPlayBtn(pixelsVideoEl,      document.getElementById('pixels-play-btn'),     videoWraps[4]);
+setupPlayBtn(chinatownVideoEl,   document.getElementById('chinatown-play-btn'),  videoWraps[6]);
 setupPlayBtn(bolt6VideoEl,       document.getElementById('bolt6-play-btn'),      videoWraps[5]);
 setupPlayBtn(ryeVideoEl,         document.getElementById('rye-play-btn'),        videoWraps[7]);
 setupPlayBtn(cyclingVideoEl,     document.getElementById('cycling-play-btn'),    videoWraps[8]);
@@ -863,6 +942,7 @@ const vimeoOverlay = document.getElementById('vimeo-overlay');
 const vimeoWrap    = document.querySelector('.vimeo-wrap');
 
 vimeoOverlay.addEventListener('wheel', (e) => {
+    if (vimeoOverlay.closest('.panel.expanded')) return; // opened: let the tab scroll
     e.preventDefault();
     onWheel(e);
 }, { passive: false });
@@ -897,21 +977,18 @@ function setupTimeline(video, timelineEl, progressEl) {
     });
 }
 
-setupTimeline(
-    document.getElementById('showreel-video'),
-    document.getElementById('showreel-timeline'),
-    document.getElementById('showreel-progress')
-);
-setupTimeline(
-    document.getElementById('explainer-video'),
-    document.getElementById('explainer-timeline'),
-    document.getElementById('explainer-progress')
-);
-setupTimeline(
-    document.getElementById('cookies-video'),
-    document.getElementById('cookies-timeline'),
-    document.getElementById('cookies-progress')
-);
+// Every project video gets a scrub bar, added here if the page has none
+['showreel', 'explainer', 'cookies', 'jellycat', 'pixels', 'bolt6', 'chinatown', 'rye', 'cycling', 'divingboard'].forEach(name => {
+    const video = document.getElementById(name + '-video');
+    let bar = document.getElementById(name + '-timeline');
+    if (!bar) {
+        bar = document.createElement('div');
+        bar.className = 'video-timeline';
+        bar.innerHTML = '<div class="timeline-progress"></div>';
+        video.parentElement.appendChild(bar);
+    }
+    setupTimeline(video, bar, bar.firstElementChild);
+});
 
 // Myth Studio videos
 mythVideos = Array.from(document.querySelectorAll('.myth-video'));
@@ -926,97 +1003,234 @@ function stopAllMythVideos() {
 // Panel fullscreen expand/collapse
 const tabRow = document.querySelector('.tab-row');
 
-function expandPanel(index) {
+// Opened tabs: flat edge where there is more to scroll to, rounded where the content ends
+let edgesReady = false;
+function updateEdges() {
+    if (expandedPanelIndex < 0 || !edgesReady) return;
+    const panel = panels[expandedPanelIndex];
+    const inner = panel.querySelector('.panel-inner');
+    const total = inner.scrollHeight - inner.clientHeight;
+    const more  = total > 24; // anything less is only the empty margin under the content
+    panel.classList.toggle('more-above', more && inner.scrollTop > 6);
+    panel.classList.toggle('more-below', more && total - inner.scrollTop > 6);
+}
+function clearEdges() {
+    edgesReady = false;
+    edgeWatcher.disconnect();
+    panels.forEach(p => p.classList.remove('more-above', 'more-below'));
+}
+const edgeWatcher = new ResizeObserver(updateEdges);
+panels.forEach(p => p.querySelector('.panel-inner').addEventListener('scroll', updateEdges, { passive: true }));
+
+// --- Opening and closing a project ---
+// The open layout is applied in one go, then everything is animated from where it was in the
+// closed layout using transforms and clip-path only, so the browser never re-lays out mid-move.
+// Closing plays the same move backwards and swaps the layout at the end.
+const OPEN_MS   = 620;
+const CLOSE_MS  = 480;
+const MOVE_EASE = 'cubic-bezier(0.32, 0, 0.12, 1)';
+const SHAPES    = { 3: 1, 5: 2750 / 1758, 6: 1, 7: 9 / 16, 8: 9 / 16 }; // used until a video has loaded
+let move = null; // the animation in progress
+
+function applyOpenLayout(index) {
     expandedPanelIndex = index;
-    const tr = 'flex-grow 0.45s cubic-bezier(0.4,0,0.2,1), flex-basis 0.45s cubic-bezier(0.4,0,0.2,1), min-width 0.45s ease, min-height 0.45s ease';
-    tabRow.style.transition = 'gap 0.45s ease';
+    panels[index].classList.add('expanded');
+    tabRow.classList.add('has-expanded');
     tabRow.style.gap = '0';
     panels.forEach((p, i) => {
-        p.style.transition = tr;
-        p.style.flexGrow   = i === index ? '1' : '0';
-        p.style.flexBasis  = '0';
-        p.style.minWidth   = '0';
-        p.style.minHeight  = '0';
+        p.style.flexGrow  = i === index ? '1' : '0';
+        p.style.flexBasis = '0';
+        p.style.minWidth  = '0';
+        p.style.minHeight = '0';
     });
-    setTimeout(() => {
-        panels.forEach(p => p.style.transition = '');
-        tabRow.style.transition = '';
-    }, 450);
 }
 
-function collapsePanel() {
+function applyClosedLayout() {
+    panels[expandedPanelIndex].classList.remove('expanded');
     expandedPanelIndex = -1;
-    const tr = 'flex-grow 0.45s cubic-bezier(0.4,0,0.2,1), flex-basis 0.45s cubic-bezier(0.4,0,0.2,1), min-width 0.45s ease, min-height 0.45s ease';
-    tabRow.style.transition = 'gap 0.45s ease';
+    tabRow.classList.remove('has-expanded');
     tabRow.style.gap = '';
-    panels.forEach(p => {
-        p.style.transition = tr;
-        p.style.minWidth   = '';
-        p.style.minHeight  = '';
-    });
-    setTimeout(() => {
-        panels.forEach(p => p.style.transition = '');
-        tabRow.style.transition = '';
-        renderAt(visualPos);
-    }, 450);
+    panels.forEach(p => { p.style.minWidth = ''; p.style.minHeight = ''; });
+    renderAt(visualPos);
 }
 
-// Showreel expand/collapse
-document.getElementById('showreel-expand').addEventListener('click', (e) => {
-    e.stopPropagation();
-    const isExpanded = panels[0].classList.contains('expanded');
-    panels[0].classList.toggle('expanded');
-    if (!isExpanded) {
-        panels.forEach(p => p.classList.remove('active'));
-        panels[0].classList.add('active');
-        targetPos = 0;
-        visualPos = 0;
-        lastSnappedPanel = 0;
-        typewriteTitle(panelTitles[0]);
-        expandPanel(0);
-    } else {
-        collapsePanel();
-    }
-});
+// Where everything sits right now
+function measureLayout(index) {
+    const panel = panels[index];
+    const media = [...panel.querySelectorAll('.showreel-video-wrap, .myth-video-wrap')].map(el => {
+        const box = el.getBoundingClientRect();
+        const vid = el.querySelector('video');
+        const ratio = vid && vid.videoWidth ? vid.videoWidth / vid.videoHeight : SHAPES[index] || 16 / 9;
+        // Size of the picture itself, which can be larger (cropped) or smaller than its box
+        const contain = vid && getComputedStyle(vid).objectFit === 'contain';
+        const width = (contain ? Math.min : Math.max)(box.width, box.height * ratio);
+        return { el, box, width, height: width / ratio };
+    });
+    return {
+        panel: panel.getBoundingClientRect(),
+        media,
+        btn: panel.querySelector('.expand-btn').getBoundingClientRect(),
+        title: pageTitle.getBoundingClientRect(),
+    };
+}
 
-// Explainer expand/collapse
-document.getElementById('explainer-expand').addEventListener('click', (e) => {
-    e.stopPropagation();
-    const isExpanded = panels[1].classList.contains('expanded');
-    panels[1].classList.toggle('expanded');
-    if (!isExpanded) {
-        panels.forEach(p => p.classList.remove('active'));
-        panels[1].classList.add('active');
-        targetPos = 1;
-        visualPos = 1;
-        lastSnappedPanel = 1;
-        typewriteTitle(panelTitles[1]);
-        expandPanel(1);
-    } else {
-        collapsePanel();
-    }
-});
+// Stand-ins for the tabs and heading, which the open layout hides
+function measureBars(index) {
+    return [...panels].map((p, i) => i === index ? null : { box: p.getBoundingClientRect(), colour: getComputedStyle(p).backgroundColor }).filter(Boolean);
+}
+function addGhosts(closed, bars) {
+    const ghosts = bars.map(({ box, colour }) => {
+        const el = document.createElement('div');
+        el.style.background = colour;
+        el.style.borderRadius = '24px';
+        return [el, box];
+    });
+    const title = document.createElement('div');
+    const cs = getComputedStyle(pageTitle);
+    ['fontFamily', 'fontSize', 'fontWeight', 'letterSpacing', 'lineHeight', 'color', 'padding'].forEach(k => { title.style[k] = cs[k]; });
+    title.textContent = pageTitle.textContent;
+    title.style.whiteSpace = 'nowrap';
+    ghosts.push([title, closed.title]);
+    ghosts.forEach(([el, box]) => {
+        el.className = 'move-ghost';
+        el.setAttribute('aria-hidden', 'true');
+        Object.assign(el.style, { left: box.left + 'px', top: box.top + 'px', width: box.width + 'px', height: box.height + 'px' });
+        tabRow.prepend(el);
+    });
+    return { title, remove: () => ghosts.forEach(([el]) => el.remove()) };
+}
 
-// Rye Lane expand/collapse
-document.getElementById('rye-expand').addEventListener('click', (e) => {
-    e.stopPropagation();
-    const isExpanded = panels[8].classList.contains('expanded');
-    panels[8].classList.toggle('expanded');
-    if (!isExpanded) {
-        panels.forEach(p => p.classList.remove('active'));
-        panels[8].classList.add('active');
-        targetPos = 8;
-        visualPos = 8;
-        lastSnappedPanel = 8;
-        typewriteTitle(panelTitles[8]);
-        expandPanel(8);
-    } else {
-        collapsePanel();
-    }
+function playMove(index, closed, bars, opening, done) {
+    const panel = panels[index];
+    const open  = measureLayout(index);
+    const ghosts = addGhosts(closed, bars);
+    const time = opening ? OPEN_MS : CLOSE_MS;
+    const anims = [];
+    // Frames are written closed -> open and played in reverse when closing
+    const run = (el, from, to, opts = {}) => {
+        const a = el.animate(opening ? [from, to] : [to, from], { duration: time, easing: MOVE_EASE, fill: 'both', ...opts });
+        anims.push(a);
+    };
+
+    panel.style.transition = 'none';
+    const p0 = closed.panel, p1 = open.panel;
+    run(panel,
+        { clipPath: `inset(${p0.top - p1.top}px ${p1.right - p0.right}px ${p1.bottom - p0.bottom}px ${p0.left - p1.left}px round 24px 24px 24px 24px)` },
+        { clipPath: getComputedStyle(panel).clipPath });
+
+    open.media.forEach((to, i) => {
+        const from = closed.media[i];
+        if (!to.box.width) return;
+        if (!from.box.width) { // only shown when open
+            run(to.el, { opacity: 0 }, { opacity: 1 });
+            return;
+        }
+        const scale = from.width / to.box.width;
+        const dx = (from.box.left + from.box.width / 2) - (to.box.left + to.box.width / 2);
+        const dy = (from.box.top + from.box.height / 2) - (to.box.top + to.box.height / 2);
+        const cutX = Math.max(0, (from.width - from.box.width) / 2) / scale;
+        const cutY = Math.max(0, (from.height - from.box.height) / 2) / scale;
+        run(to.el,
+            { transform: `translate(${dx}px, ${dy}px) scale(${scale})`, clipPath: `inset(${cutY}px ${cutX}px round ${12 / scale}px)` },
+            { transform: 'translate(0px, 0px) scale(1)', clipPath: 'inset(0px 0px round 12px)' });
+    });
+
+    const btn = panel.querySelector('.expand-btn');
+    run(btn,
+        { transform: `translate(${closed.btn.right - open.btn.right}px, ${closed.btn.top - open.btn.top}px)` },
+        { transform: 'translate(0px, 0px)' });
+
+    // Words and stills arrive once the footage is most of the way there, and leave first
+    panel.querySelectorAll('.showreel-meta, .myth-meta, .style-frames, .bolt6-rive-wrap').forEach(el => {
+        run(el, { opacity: 0, transform: 'translateY(20px)' }, { opacity: 1, transform: 'translateY(0px)' },
+            opening ? { duration: 420, delay: 260, easing: 'cubic-bezier(0.2, 0, 0, 1)' } : { duration: 160, easing: 'ease-out' });
+    });
+    run(ghosts.title, { opacity: 1 }, { opacity: 0 }, opening ? { duration: 200 } : { duration: 260, delay: time - 260 });
+
+    const me = move = {
+        closing: !opening,
+        after: [],
+        finish() {
+            if (move !== me) return;
+            move = null;
+            done();
+            anims.forEach(a => a.cancel());
+            ghosts.remove();
+            panel.offsetHeight; // settle before transitions come back
+            panel.style.transition = '';
+            me.after.forEach(fn => fn());
+        },
+    };
+    Promise.all(anims.map(a => a.finished)).then(me.finish, () => {});
+    setTimeout(me.finish, 1200); // in case the page is in the background
+    if (reducedMotion.matches) me.finish();
+    return me;
+}
+
+function expandPanel(index) {
+    if (move) move.finish();
+    if (expandedPanelIndex >= 0) return;
+    const closed = measureLayout(index);
+    const bars = measureBars(index);
+    const inner = panels[index].querySelector('.panel-inner');
+    clearEdges();
+    applyOpenLayout(index);
+    inner.scrollTop = 0;
+    updateExpandBtns();
+    edgesReady = true;
+    panels[index].style.transition = 'none';
+    updateEdges();
+    playMove(index, closed, bars, true, () => {
+        [inner, ...inner.querySelectorAll('.style-frames, .showreel-meta, .showreel-video-wrap, .myth-grid')].forEach(el => edgeWatcher.observe(el));
+        updateEdges();
+    });
+}
+
+function collapsePanel(after) {
+    if (move && move.closing) { if (after) move.after.push(after); return; }
+    if (move) move.finish();
+    const index = expandedPanelIndex;
+    if (index < 0) return;
+    const panel = panels[index];
+    const inner = panel.querySelector('.panel-inner');
+    // Look up where things belong when closed, then carry on from the open layout
+    const scrolled = inner.scrollTop;
+    const edges = ['more-above', 'more-below'].filter(c => panel.classList.contains(c));
+    clearEdges();
+    panel.style.transition = 'none';
+    applyClosedLayout();
+    const closed = measureLayout(index);
+    const bars = measureBars(index);
+    applyOpenLayout(index);
+    inner.scrollTop = scrolled;
+    panel.classList.add(...edges);
+    const me = playMove(index, closed, bars, false, () => {
+        panel.classList.remove('more-above', 'more-below');
+        inner.scrollTop = 0;
+        applyClosedLayout();
+        updateExpandBtns();
+        if (reducedMotion.matches) return;
+        panel.querySelectorAll('.showreel-meta, .myth-meta').forEach(el => el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' }));
+    });
+    if (after) { if (move === me) me.after.push(after); else after(); }
+}
+
+panels.forEach((panel, i) => {
+    panel.querySelector('.expand-btn').addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (expandedPanelIndex === i) { collapsePanel(); return; }
+        if (expandedPanelIndex >= 0) return;
+        panels.forEach(p => p.classList.toggle('active', p === panel));
+        targetPos = visualPos = i;
+        if (lastSnappedPanel !== i) typewriteTitle(panelTitles[i]);
+        lastSnappedPanel = i;
+        renderAt(i);
+        expandPanel(i);
+        if (i === 5) loadBolt6Rives();
+    });
 });
 
 // Myth Studio expand/collapse
-const mythGrid = document.querySelector('.myth-grid');
 const mythVideoWraps = document.querySelectorAll('.myth-video-wrap');
 
 // Myth spotlight — hover to enlarge (desktop)
@@ -1071,23 +1285,6 @@ const mythVideoWraps = document.querySelectorAll('.myth-video-wrap');
     }, { passive: false });
 })();
 
-document.getElementById('myth-expand').addEventListener('click', (e) => {
-    e.stopPropagation();
-    const isExpanded = panels[7].classList.contains('expanded');
-    panels[7].classList.toggle('expanded');
-    if (!isExpanded) {
-        panels.forEach(p => p.classList.remove('active'));
-        panels[7].classList.add('active');
-        targetPos = 7;
-        visualPos = 7;
-        lastSnappedPanel = 7;
-        typewriteTitle(panelTitles[7]);
-        expandPanel(7);
-    } else {
-        collapsePanel();
-    }
-});
-
 // Bolt6 expand/collapse
 let bolt6RivesLoaded = false;
 
@@ -1111,132 +1308,6 @@ function loadBolt6Rives() {
     window.addEventListener('resize', () => bolt6Rive.resizeDrawingSurfaceToCanvas());
 }
 
-document.getElementById('bolt6-expand').addEventListener('click', (e) => {
-    e.stopPropagation();
-    const isExpanded = panels[5].classList.contains('expanded');
-    panels[5].classList.toggle('expanded');
-    if (!isExpanded) {
-        panels.forEach(p => p.classList.remove('active'));
-        panels[5].classList.add('active');
-        targetPos = 5;
-        visualPos = 5;
-        lastSnappedPanel = 5;
-        typewriteTitle(panelTitles[5]);
-        expandPanel(5);
-        loadBolt6Rives();
-    } else {
-        collapsePanel();
-    }
-});
-
-// JellyCat expand/collapse
-document.getElementById('jellycat-expand').addEventListener('click', (e) => {
-    e.stopPropagation();
-    const isExpanded = panels[3].classList.contains('expanded');
-    panels[3].classList.toggle('expanded');
-    if (!isExpanded) {
-        panels.forEach(p => p.classList.remove('active'));
-        panels[3].classList.add('active');
-        targetPos = 3;
-        visualPos = 3;
-        lastSnappedPanel = 3;
-        typewriteTitle(panelTitles[3]);
-        expandPanel(3);
-    } else {
-        collapsePanel();
-    }
-});
-
-// Cookies expand/collapse
-document.getElementById('cookies-expand').addEventListener('click', (e) => {
-    e.stopPropagation();
-    const isExpanded = panels[2].classList.contains('expanded');
-    panels[2].classList.toggle('expanded');
-    if (!isExpanded) {
-        panels.forEach(p => p.classList.remove('active'));
-        panels[2].classList.add('active');
-        targetPos = 2;
-        visualPos = 2;
-        lastSnappedPanel = 2;
-        typewriteTitle(panelTitles[2]);
-        expandPanel(2);
-    } else {
-        collapsePanel();
-    }
-});
-
-// 44 Pixels expand/collapse
-document.getElementById('pixels-expand').addEventListener('click', (e) => {
-    e.stopPropagation();
-    const isExpanded = panels[4].classList.contains('expanded');
-    panels[4].classList.toggle('expanded');
-    if (!isExpanded) {
-        panels.forEach(p => p.classList.remove('active'));
-        panels[4].classList.add('active');
-        targetPos = 4;
-        visualPos = 4;
-        lastSnappedPanel = 4;
-        typewriteTitle(panelTitles[4]);
-        expandPanel(4);
-    } else {
-        collapsePanel();
-    }
-});
-
-// China Town expand/collapse
-document.getElementById('chinatown-expand').addEventListener('click', (e) => {
-    e.stopPropagation();
-    const isExpanded = panels[6].classList.contains('expanded');
-    panels[6].classList.toggle('expanded');
-    if (!isExpanded) {
-        panels.forEach(p => p.classList.remove('active'));
-        panels[6].classList.add('active');
-        targetPos = 6;
-        visualPos = 6;
-        lastSnappedPanel = 6;
-        typewriteTitle(panelTitles[6]);
-        expandPanel(6);
-    } else {
-        collapsePanel();
-    }
-});
-
-// Diving Board expand/collapse
-document.getElementById('divingboard-expand').addEventListener('click', (e) => {
-    e.stopPropagation();
-    const isExpanded = panels[9].classList.contains('expanded');
-    panels[9].classList.toggle('expanded');
-    if (!isExpanded) {
-        panels.forEach(p => p.classList.remove('active'));
-        panels[9].classList.add('active');
-        targetPos = 9;
-        visualPos = 9;
-        lastSnappedPanel = 9;
-        typewriteTitle(panelTitles[9]);
-        expandPanel(9);
-    } else {
-        collapsePanel();
-    }
-});
-
-// Present expand/collapse
-document.getElementById('present-expand').addEventListener('click', (e) => {
-    e.stopPropagation();
-    const isExpanded = panels[10].classList.contains('expanded');
-    panels[10].classList.toggle('expanded');
-    if (!isExpanded) {
-        panels.forEach(p => p.classList.remove('active'));
-        panels[10].classList.add('active');
-        targetPos = 10;
-        visualPos = 10;
-        lastSnappedPanel = 10;
-        typewriteTitle(panelTitles[10]);
-        expandPanel(10);
-    } else {
-        collapsePanel();
-    }
-});
-
 // Myth Studio password lock
 const MYTH_PASSWORD = 'luke2001';
 mythLockEl = document.getElementById('myth-lock');
@@ -1257,25 +1328,27 @@ mythForm.addEventListener('submit', (e) => {
     if (mythInput.value === MYTH_PASSWORD) {
         mythLockEl.classList.add('unlocked');
         sessionStorage.setItem('myth-unlocked', '1');
-        // Start buffering immediately so videos are ready by the time the fade-in completes
-        mythVideos = Array.from(document.querySelectorAll('.myth-video'));
-        mythVideos.forEach(v => {
-            if (v.dataset.src) { v.src = v.dataset.src; delete v.dataset.src; }
-            v.load();
-        });
+        mythVideos = videosIn(MYTH);
+        mythVideos.forEach(v => { loadVideo(v); v.play().catch(() => {}); });
         setTimeout(() => {
             mythLockEl.style.transition = 'opacity 0.5s ease, transform 0.5s ease';
             mythDismissed = true;
             document.getElementById('myth-content').classList.add('revealed');
             mythVideos.forEach(v => { v.play().catch(() => {}); });
             renderAt(visualPos);
-        }, 1000);
+        }, 350);
     } else {
         mythInput.value = '';
-        mythInput.placeholder = 'Incorrect';
-        setTimeout(() => { mythInput.placeholder = 'Password'; }, 1500);
+        mythInput.focus();
+        document.getElementById('myth-error').textContent = 'That password didn\u2019t work. ';
+        const pill = mythForm.querySelector('.lock-pill');
+        pill.classList.remove('shake');
+        void pill.offsetWidth;
+        pill.classList.add('shake');
     }
 });
+mythInput.addEventListener('focus', () => videosIn(MYTH).forEach(v => loadVideo(v)));
+mythInput.addEventListener('input', () => { document.getElementById('myth-error').textContent = ''; });
 
 // ── Content loader (Rive, shown while panel video buffers) ────────────────────
 const contentLoaderEl     = document.getElementById('content-loader');
@@ -1303,6 +1376,13 @@ function initContentLoader() {
 
 function showContentLoader() {
     if (contentLoaderVisible) return;
+    // Sit over the video that is loading, not the middle of the window
+    if (trackedVideo) {
+        const r = trackedVideo.getBoundingClientRect();
+        contentLoaderEl.style.inset = 'auto';
+        contentLoaderEl.style.left = (r.left + r.width / 2 - 30) + 'px';
+        contentLoaderEl.style.top  = (r.top + r.height / 2 - 30) + 'px';
+    }
     initContentLoader();
     contentLoaderVisible = true;
     contentLoaderEl.classList.add('visible');
@@ -1315,10 +1395,16 @@ function hideContentLoader() {
     contentLoaderEl.classList.remove('visible');
 }
 
+function onVideoWaiting() {
+    clearTimeout(contentLoaderTimer);
+    contentLoaderTimer = setTimeout(showContentLoader, 300);
+}
+
 function trackVideoLoading(video) {
     // Clean up previous listeners
     if (trackedVideo) {
-        trackedVideo.removeEventListener('waiting', showContentLoader);
+        trackedVideo.removeEventListener('waiting', onVideoWaiting);
+        trackedVideo.removeEventListener('timeupdate', hideContentLoader);
         trackedVideo.removeEventListener('playing', hideContentLoader);
         trackedVideo.removeEventListener('canplay', hideContentLoader);
     }
@@ -1334,7 +1420,8 @@ function trackVideoLoading(video) {
         hideContentLoader();
     }
 
-    video.addEventListener('waiting', showContentLoader);
+    video.addEventListener('waiting', onVideoWaiting);
+    video.addEventListener('timeupdate', hideContentLoader); // playing again, so never cover it
     video.addEventListener('playing', hideContentLoader);
     video.addEventListener('canplay', hideContentLoader);
 }

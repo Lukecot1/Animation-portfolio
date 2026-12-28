@@ -11,7 +11,7 @@
 </head>
 <body>
 
-    <a class="back-link" href="index.html">← lukecottrell.co.uk</a>
+    <a class="back-link" href="index.html">← Back to work</a>
 
     <h1 class="page-title">Ask Luke...</h1>
 
@@ -65,16 +65,16 @@
         <div class="card brief-card">
             <div class="card-header">
                 <span class="card-header-name">Your Brief</span>
-                <span class="card-header-role">Pick up to 4</span>
+                <span class="card-header-role" id="brief-count" aria-live="polite">Pick up to 4</span>
             </div>
 
             <div class="brief-body">
-                <p class="brief-empty" id="brief-empty">Select a service<br>to start your brief →</p>
+                <p class="brief-empty" id="brief-empty">Pick the skills and services you need<br>and they’ll appear here.</p>
                 <div class="brief-pills" id="brief-pills"></div>
             </div>
 
             <div class="card-footer">
-                <button class="send-btn" id="send-btn" disabled>Select a service first</button>
+                <button class="send-btn" id="send-btn" disabled>Pick at least one to start</button>
             </div>
         </div>
 
@@ -97,10 +97,7 @@
                 if (selected.has(id)) {
                     deselect(id);
                 } else if (selected.size < MAX) {
-                    const usedColors = new Set(Array.from(selected).map(sid => PILL_DATA[sid].bg));
-                    if (!usedColors.has(PILL_DATA[id].bg)) {
-                        select(id, pill);
-                    }
+                    select(id, pill);
                 }
             });
         });
@@ -196,12 +193,12 @@
             const sendBtn = document.getElementById('send-btn');
             const wasDisabled = sendBtn.disabled;
             const full = selected.size >= MAX;
-            const usedColors = new Set(Array.from(selected).map(id => PILL_DATA[id].bg));
+            document.getElementById('brief-count').textContent =
+                selected.size ? `${selected.size} of ${MAX} picked` : `Pick up to ${MAX}`;
 
             document.querySelectorAll('#skills-group .pill, #services-group .pill').forEach(pill => {
                 const isSelected = selected.has(pill.dataset.id);
-                const colorTaken = !isSelected && usedColors.has(pill.dataset.bg);
-                const shouldDim = (full && !isSelected) || colorTaken;
+                const shouldDim = full && !isSelected;
                 pill.style.opacity = shouldDim ? '0.25' : '';
                 pill.style.pointerEvents = shouldDim ? 'none' : '';
             });
@@ -222,7 +219,7 @@
             } else {
                 emptyMsg.classList.remove('hidden');
                 sendBtn.disabled = true;
-                sendBtn.textContent = 'Select a service first';
+                sendBtn.textContent = 'Pick at least one to start';
                 sendBtn.onclick = null;
             }
         }
@@ -230,8 +227,11 @@
         function sendEnquiry() {
             const labels = Array.from(selected).map(id => PILL_DATA[id].label);
             const subject = encodeURIComponent('Work Enquiry: ' + labels.join(', '));
+            const body = encodeURIComponent(
+                'Hi Luke,\n\nI\'d like to talk about: ' + labels.join(', ') +
+                '\n\nAbout the project:\n\nTimeline:\n\nBudget:\n');
             const a = document.createElement('a');
-            a.href = `mailto:luke@lukecottrell.co.uk?subject=${subject}`;
+            a.href = `mailto:luke@lukecottrell.co.uk?subject=${subject}&body=${body}`;
             document.body.appendChild(a);
             a.click();
             document.body.removeChild(a);
